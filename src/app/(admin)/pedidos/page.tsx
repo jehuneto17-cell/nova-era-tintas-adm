@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Copy, ChevronUp, ChevronDown, X, MessageCircle, Loader2 } from "lucide-react";
-import { doc, updateDoc, getDoc } from "firebase/firestore";
+import { doc, updateDoc, getDoc, writeBatch } from "firebase/firestore";
+import { baixarEstoque } from "@/lib/estoque";
 import { db } from "@/lib/firebase";
 import { Input } from "@/components/ui/Input";
 import { Textarea } from "@/components/ui/Input";
@@ -15,7 +16,19 @@ import { drawerContent, staggerContainer, staggerItem } from "@/lib/animations";
 import { formatBRL, cn, whatsappLink, rotuloVariacao, montarMensagemPedido } from "@/lib/utils";
 import { usePedidos } from "@/lib/hooks/usePedidos";
 import { useProdutos } from "@/lib/hooks/useProdutos";
-import type { Pedido, PedidoEstado, PedidoItem, Produto } from "@/lib/types";
+import type { FormaPagamento, Pedido, PedidoEstado, PedidoItem, Produto } from "@/lib/types";
+
+const FORMA_PAGAMENTO_LABEL: Record<FormaPagamento, string> = {
+  pix: "Pix",
+  dinheiro: "Dinheiro",
+  credito: "Cartão de crédito (maquininha)",
+  debito: "Cartão de débito (maquininha)",
+};
+
+/** Paga na entrega/retirada (dinheiro ou maquininha), sem PIX. */
+function pagaNaEntrega(p: Pedido) {
+  return (p.pagamento ?? "pix") !== "pix";
+}
 
 function itensIguais(a: PedidoItem[], b: PedidoItem[]) {
   if (a.length !== b.length) return false;
@@ -135,13 +148,20 @@ export default function PedidosPage() {
     if (!pedido) return;
     setProcessando(true);
     try {
-      await updateDoc(doc(db, "pedidos", id), {
+      // Pago na entrega: o estoque baixa no primeiro andamento da loja (separação em diante), uma vez só.
+      const baixar =
+        pagaNaEntrega(pedido) && !pedido.estoqueBaixado && ["separacao", "enviado", "entregue"].includes(novoEstado);
+      const batch = writeBatch(db);
+      batch.update(doc(db, "pedidos", id), {
         estado: novoEstado,
+        ...(baixar ? { estoqueBaixado: true } : {}),
         historico: [
           ...pedido.historico,
           { estado: novoEstado, quando: new Date().toISOString(), quem: "por você", observacao: observacao || undefined },
         ],
       });
+      if (baixar) await baixarEstoque(batch, pedido.itens);
+      await batch.commit();
     } catch {
       showToast("Não deu para atualizar o pedido. Tente de novo.");
     } finally {
@@ -442,7 +462,9 @@ export default function PedidosPage() {
       <Modal open={dialogo === "fechar"} onClose={() => setDialogo(null)} maxWidth={460}>
         <ModalTitle>{selecionado ? `Fechar o pedido ${selecionado.numero}?` : ""}</ModalTitle>
         <ModalBody>
-          Os itens travam e o cliente vai poder pagar. Você ainda consegue conversar pelo WhatsApp se precisar ajustar.
+          {selecionado && pagaNaEntrega(selecionado)
+            ? "Os itens travam e o pedido vai para separação. O cliente paga na entrega ou na retirada, e o estoque baixa agora."
+            : "Os itens travam e o cliente vai poder pagar. Você ainda consegue conversar pelo WhatsApp se precisar ajustar."}
         </ModalBody>
         {selecionado && (
           <div className="mt-4 flex items-baseline gap-2.5">
@@ -476,7 +498,7 @@ export default function PedidosPage() {
           <Button
             loading={processando}
             onClick={async () => {
-              if (selecionado) await avancarPara(selecionado.id, "aguardando_pagamento", "");
+              if (selecionado) await avancarPara(selecionado.id, pagaNaEntrega(selecionado) ? "separacao" : "aguardando_pagamento", "");
               setDialogo(null);
               showToast("Pedido fechado — abrindo WhatsApp");
             }}
@@ -727,7 +749,24 @@ function PedidoDrawerBody({
         </div>
 
         <div>
-          <div className="mb-2.5 text-[11px] font-medium uppercase tracking-wider text-ink-soft">Endereço — do cadastro atual</div>
+          <div className="mb-2.5 text-[11px] font-medium uppercase tracking-wider text-ink-soft">Pagamento</div>
+          <div className="text-sm">
+            {FORMA_PAGAMENTO_LABEL[pedido.pagamento ?? "pix"]}
+            {pagaNaEntrega(pedido) && (pedido.retirada ? " · na retirada" : " · na entrega")}
+          </div>
+          {pedido.trocoPara ? (
+            <div className="mt-1 text-sm text-ink-soft">
+              Troco para <span className="font-mono">{formatBRL(pedido.trocoPara)}</span> (levar{" "}
+              <span className="font-mono">{formatBRL(pedido.trocoPara - total)}</span>)
+            </div>
+          ) : null}
+          {pedido.observacoes && <div className="mt-2 text-sm text-pretty text-ink-soft">“{pedido.observacoes}”</div>}
+        </div>
+
+        <div>
+          <div className="mb-2.5 text-[11px] font-medium uppercase tracking-wider text-ink-soft">
+            {pedido.retirada ? "Retirada na loja" : "Endereço — do cadastro atual"}
+          </div>
           <div className="text-sm text-pretty">{pedido.endereco}</div>
           {pedido.enderecoMudou && (
             <div className="mt-3 flex gap-2.5 rounded-lg border border-status-amber/40 bg-status-amber-bg p-3">

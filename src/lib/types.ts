@@ -46,6 +46,11 @@ export interface Pedido {
   comprovanteEnviadoEm?: string;
   valorComprovante?: number;
   ultimaRecusa?: PedidoUltimaRecusa;
+  pagamento?: FormaPagamento; // ausente = pix (pedidos antigos)
+  trocoPara?: number; // só dinheiro: valor da nota
+  observacoes?: string;
+  retirada?: boolean; // retira na loja (sem entrega)
+  estoqueBaixado?: boolean; // pagamento na entrega: estoque já baixado pelo painel
 }
 
 export interface PedidoUltimaRecusa {
@@ -207,3 +212,5 @@ export interface LojaConfig {
   horarios: string;
   atualizado_em?: string;
 }
+
+export type FormaPagamento = "pix" | "dinheiro" | "credito" | "debito";
