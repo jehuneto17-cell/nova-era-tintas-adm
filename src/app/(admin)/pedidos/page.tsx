@@ -109,7 +109,7 @@ export default function PedidosPage() {
   const selecionado = selId ? pedidos.find((p) => p.id === selId) ?? null : null;
 
   function fmtTotal(p: Pedido) {
-    return p.itens.reduce((a, it) => a + it.preco * it.qtd, 0) + p.frete;
+    return p.itens.reduce((a, it) => a + it.preco * it.qtd, 0) + p.frete - (p.desconto ?? 0);
   }
 
   async function enviarConfirmacao(p: Pedido) {
@@ -344,7 +344,7 @@ export default function PedidosPage() {
                 pedido={selecionado}
                 total={
                   itensEditados
-                    ? itensEditados.reduce((a, it) => a + it.preco * it.qtd, 0) + selecionado.frete
+                    ? itensEditados.reduce((a, it) => a + it.preco * it.qtd, 0) + selecionado.frete - (selecionado.desconto ?? 0)
                     : fmtTotal(selecionado)
                 }
                 itensEditados={itensEditados}
@@ -713,6 +713,12 @@ function PedidoDrawerBody({
               <span>Frete</span>
               <span className="font-mono">{formatBRL(pedido.frete)}</span>
             </div>
+            {(pedido.desconto ?? 0) > 0 && (
+              <div className="flex justify-between text-sm text-ink-soft">
+                <span>Cupom {pedido.cupom}</span>
+                <span className="font-mono">−{formatBRL(pedido.desconto ?? 0)}</span>
+              </div>
+            )}
             <div className="flex items-baseline justify-between text-sm font-semibold">
               <span>Total</span>
               <span className="font-mono text-lg">{formatBRL(total)}</span>

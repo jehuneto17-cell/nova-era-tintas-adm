@@ -154,7 +154,7 @@ export default function ClientesPage() {
     })
     .map((c) => {
       const pedidosC = pedidosDoCliente(todosPedidos, c.id);
-      const gastou = pedidosC.reduce((a, p) => a + p.itens.reduce((s, it) => s + it.preco * it.qtd, 0) + p.frete, 0);
+      const gastou = pedidosC.reduce((a, p) => a + p.itens.reduce((s, it) => s + it.preco * it.qtd, 0) + p.frete - (p.desconto ?? 0), 0);
       const ultimo = pedidosC[0];
       const diasUlt = ultimo ? diasDesde(ultimo.criadoEm) : 99999;
       const emAberto = ultimo ? ultimo.estado !== "entregue" : false;
@@ -180,7 +180,7 @@ export default function ClientesPage() {
   const selIndex = linhas.findIndex((l) => l.c.id === selId);
   const pedidosSelecionado = selecionado ? pedidosDoCliente(todosPedidos, selecionado.id) : [];
   const levouSelecionado = itensLevados(pedidosSelecionado);
-  const gastouSelecionado = pedidosSelecionado.reduce((a, p) => a + p.itens.reduce((s, it) => s + it.preco * it.qtd, 0) + p.frete, 0);
+  const gastouSelecionado = pedidosSelecionado.reduce((a, p) => a + p.itens.reduce((s, it) => s + it.preco * it.qtd, 0) + p.frete - (p.desconto ?? 0), 0);
 
   function ordenarPor(campo: Ordem) {
     if (ordem === campo) setDesc((d) => !d);
@@ -623,7 +623,7 @@ export default function ClientesPage() {
                 <motion.div variants={staggerContainer(0.05)} initial="hidden" animate="visible" className="flex flex-col">
                   {(verPedidos ? pedidosSelecionado : pedidosSelecionado.slice(0, 3)).map((p) => {
                     const info = ESTADO_INFO[p.estado] ?? { rotulo: p.estado, cor: "#667085" };
-                    const total = p.itens.reduce((s, it) => s + it.preco * it.qtd, 0) + p.frete;
+                    const total = p.itens.reduce((s, it) => s + it.preco * it.qtd, 0) + p.frete - (p.desconto ?? 0);
                     return (
                       <motion.a key={p.id} variants={staggerItem} href="/pedidos" className="net-item -mx-2 flex items-center gap-3 rounded-lg px-2 py-2.75 no-underline">
                         <span className="font-mono text-sm text-ink">{p.numero}</span>

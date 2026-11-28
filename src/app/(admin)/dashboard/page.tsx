@@ -9,7 +9,7 @@ import type { Pedido, PedidoEstado } from "@/lib/types";
 const ESTADOS_VENDIDOS: PedidoEstado[] = ["pago", "separacao", "enviado", "entregue"];
 
 function totalPedido(p: Pedido) {
-  return p.itens.reduce((a, it) => a + it.preco * it.qtd, 0) + p.frete;
+  return p.itens.reduce((a, it) => a + it.preco * it.qtd, 0) + p.frete - (p.desconto ?? 0);
 }
 
 function inicioDoDia(d: Date) {

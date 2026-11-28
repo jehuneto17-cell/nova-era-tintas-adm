@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { X, ImageOff, Loader2, Upload } from "lucide-react";
-import { doc, getDoc, serverTimestamp, updateDoc } from "firebase/firestore";
+import { doc, FieldPath, getDoc, increment, serverTimestamp, updateDoc, writeBatch } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { Button } from "@/components/ui/Button";
 import { Textarea } from "@/components/ui/Input";
@@ -51,20 +51,30 @@ export default function ConferenciaPage() {
   const selecionado = selId ? pedidos.find((p) => p.id === selId) ?? null : null;
 
   function totalPedido(p: Pedido) {
-    return p.itens.reduce((a, it) => a + it.preco * it.qtd, 0) + p.frete;
+    return p.itens.reduce((a, it) => a + it.preco * it.qtd, 0) + p.frete - (p.desconto ?? 0);
   }
 
   async function aprovar() {
     if (!selecionado) return;
     setProcessando(true);
     try {
-      await updateDoc(doc(db, "pedidos", selecionado.id), {
+      const batch = writeBatch(db);
+      batch.update(doc(db, "pedidos", selecionado.id), {
         estado: "pago",
         historico: [
           ...selecionado.historico,
           { estado: "pago", quando: new Date().toISOString(), quem: "por você" },
         ],
       });
+      // Baixa o estoque junto com a aprovação (tudo ou nada). Tintometria não controla estoque,
+      // e variação que não existe mais no produto é ignorada (não cria campo novo).
+      const produtos = await Promise.all(selecionado.itens.map((it) => getDoc(doc(db, "produtos", it.produtoId))));
+      selecionado.itens.forEach((it, n) => {
+        const p = produtos[n].data();
+        if (!p || p.todasCores || !p.variacoes?.[it.variacao]) return;
+        batch.update(produtos[n].ref, new FieldPath("variacoes", it.variacao, "estoque"), increment(-it.qtd));
+      });
+      await batch.commit();
       showToast(`${selecionado.numero} aprovado`);
       setDialogo(null);
       setSelId(null);
