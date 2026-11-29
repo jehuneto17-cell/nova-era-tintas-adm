@@ -892,7 +892,7 @@ function AdicionarItemModal({
                     onAdicionar({
                       produtoId: produtoSel.id,
                       nome: produtoSel.nome,
-                      variacao: rotuloVariacao(v),
+                      variacao: chave,
                       qtd: 1,
                       preco: v.preco,
                     })
