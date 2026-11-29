@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/Button";
 import { StatusDot } from "@/components/ui/StatusDot";
 import { useToast } from "@/components/ui/Toast";
 import { drawerContent, staggerContainer, staggerItem } from "@/lib/animations";
-import { formatBRL, cn, whatsappLink } from "@/lib/utils";
+import { formatBRL, cn, whatsappLink, rotuloChave } from "@/lib/utils";
 import { useClientes } from "@/lib/hooks/useClientes";
 import { usePedidos } from "@/lib/hooks/usePedidos";
 import type { Cliente, EnderecoCliente, Pedido } from "@/lib/types";
@@ -351,7 +351,7 @@ export default function ClientesPage() {
                           <span className="min-w-0 flex-1">
                             <span className="block text-sm font-medium text-ink">{l.nome}</span>
                             <span className="mt-0.5 flex items-baseline gap-3">
-                              <span className="flex-1 text-[13px] text-ink-soft">{l.variacao}</span>
+                              <span className="flex-1 text-[13px] text-ink-soft">{rotuloChave(l.variacao)}</span>
                               <span className="font-mono text-[13px] text-ink-soft">{l.vezes}×</span>
                               <span className="whitespace-nowrap text-xs text-ink-soft">{fmtDataBr(l.ultima)}</span>
                             </span>

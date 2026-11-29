@@ -10,6 +10,12 @@ export function rotuloVariacao(v: { cor: string; volume: string }): string {
   return CORES_CORINGA.has(v.cor) ? v.volume : `${v.cor} · ${v.volume}`;
 }
 
+/** Variação salva no pedido ("Cor|Volume" ou já rotulada pelo painel) no formato de leitura. */
+export function rotuloChave(chave: string): string {
+  const [cor, volume] = chave.split("|");
+  return volume === undefined ? chave : rotuloVariacao({ cor, volume });
+}
+
 export function formatBRL(value: number): string {
   return "R$ " + value.toFixed(2).replace(".", ",").replace(/\B(?=(\d{3})+(?!\d)(?=,))/g, ".");
 }

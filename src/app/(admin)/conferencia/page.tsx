@@ -12,7 +12,7 @@ import { Modal, ModalTitle, ModalBody } from "@/components/ui/Modal";
 import { Spinner } from "@/components/ui/Spinner";
 import { useToast } from "@/components/ui/Toast";
 import { drawerContent, fadeIn } from "@/lib/animations";
-import { formatBRL, cn } from "@/lib/utils";
+import { formatBRL, cn, rotuloChave } from "@/lib/utils";
 import { usePedidosAguardandoConfirmacao } from "@/lib/hooks/usePedidosAguardandoConfirmacao";
 import { useCloudinaryUpload } from "@/lib/hooks/useCloudinaryUpload";
 import { ACCEPTED_IMAGE_TYPES } from "@/lib/cloudinary";
@@ -426,7 +426,7 @@ function ConferenciaDrawer({
                 <div key={i} className="flex items-center justify-between gap-3 text-sm">
                   <div className="min-w-0 flex-1">
                     <div className="font-medium">{it.nome}</div>
-                    <div className="mt-0.5 text-xs text-ink-soft">{it.variacao}</div>
+                    <div className="mt-0.5 text-xs text-ink-soft">{rotuloChave(it.variacao)}</div>
                   </div>
                   <div className="flex items-baseline gap-3 font-mono text-sm">
                     <span className="text-ink-soft">{it.qtd}×</span>

@@ -13,7 +13,7 @@ import { Modal, ModalTitle, ModalBody } from "@/components/ui/Modal";
 import { StatusDot } from "@/components/ui/StatusDot";
 import { useToast } from "@/components/ui/Toast";
 import { drawerContent, staggerContainer, staggerItem } from "@/lib/animations";
-import { formatBRL, cn, whatsappLink, rotuloVariacao, montarMensagemPedido } from "@/lib/utils";
+import { formatBRL, cn, whatsappLink, rotuloVariacao, rotuloChave, montarMensagemPedido } from "@/lib/utils";
 import { usePedidos } from "@/lib/hooks/usePedidos";
 import { useProdutos } from "@/lib/hooks/useProdutos";
 import type { FormaPagamento, Pedido, PedidoEstado, PedidoItem, Produto } from "@/lib/types";
@@ -132,7 +132,7 @@ export default function PedidosPage() {
       showToast("Cadastre a mensagem de confirmação em Configurações > WhatsApp primeiro.");
       return;
     }
-    const itensTexto = p.itens.map((it) => `${it.qtd}× ${it.nome} (${it.variacao})`).join("\n");
+    const itensTexto = p.itens.map((it) => `${it.qtd}× ${it.nome} (${rotuloChave(it.variacao)})`).join("\n");
     const mensagem = montarMensagemPedido(template, {
       nome: p.cliente.split(" ")[0],
       itens: itensTexto,
@@ -143,9 +143,9 @@ export default function PedidosPage() {
     window.open(whatsappLink(p.telefone, mensagem), "_blank");
   }
 
-  async function avancarPara(id: string, novoEstado: PedidoEstado, observacao: string) {
+  async function avancarPara(id: string, novoEstado: PedidoEstado, observacao: string): Promise<boolean> {
     const pedido = pedidos.find((p) => p.id === id);
-    if (!pedido) return;
+    if (!pedido) return false;
     setProcessando(true);
     try {
       // Pago na entrega: o estoque baixa no primeiro andamento da loja (separação em diante), uma vez só.
@@ -157,13 +157,15 @@ export default function PedidosPage() {
         ...(baixar ? { estoqueBaixado: true } : {}),
         historico: [
           ...pedido.historico,
-          { estado: novoEstado, quando: new Date().toISOString(), quem: "por você", observacao: observacao || undefined },
+          { estado: novoEstado, quando: new Date().toISOString(), quem: "por você", ...(observacao ? { observacao } : {}) },
         ],
       });
       if (baixar) await baixarEstoque(batch, pedido.itens);
       await batch.commit();
+      return true;
     } catch {
       showToast("Não deu para atualizar o pedido. Tente de novo.");
+      return false;
     } finally {
       setProcessando(false);
     }
@@ -443,7 +445,7 @@ export default function PedidosPage() {
                   >
                     Falar no WhatsApp
                   </a>
-                  {selecionado.estado === "em_negociacao" && (
+                  {!selecionado.estoqueBaixado && !["pago", "entregue", "cancelado"].includes(selecionado.estado) && (
                     <button
                       type="button"
                       onClick={() => setDialogo("cancelar")}
@@ -498,8 +500,9 @@ export default function PedidosPage() {
           <Button
             loading={processando}
             onClick={async () => {
-              if (selecionado) await avancarPara(selecionado.id, pagaNaEntrega(selecionado) ? "separacao" : "aguardando_pagamento", "");
+              const ok = !!selecionado && (await avancarPara(selecionado.id, pagaNaEntrega(selecionado) ? "separacao" : "aguardando_pagamento", ""));
               setDialogo(null);
+              if (!ok) return;
               showToast("Pedido fechado — abrindo WhatsApp");
             }}
           >
@@ -519,8 +522,9 @@ export default function PedidosPage() {
             variant="danger"
             loading={processando}
             onClick={async () => {
-              if (selecionado) await avancarPara(selecionado.id, "cancelado", "");
+              const ok = !!selecionado && (await avancarPara(selecionado.id, "cancelado", ""));
               setDialogo(null);
+              if (!ok) return;
               setSelId(null);
               showToast("Pedido cancelado");
             }}
@@ -556,8 +560,7 @@ export default function PedidosPage() {
             loading={processando}
             onClick={async () => {
               if (selecionado && proximoEstado[selecionado.estado]) {
-                await avancarPara(selecionado.id, proximoEstado[selecionado.estado]!, obsAvancar);
-                showToast("Status atualizado");
+                if (await avancarPara(selecionado.id, proximoEstado[selecionado.estado]!, obsAvancar)) showToast("Status atualizado");
               }
               setDialogo(null);
             }}
@@ -581,8 +584,7 @@ export default function PedidosPage() {
               <button
                 type="button"
                 onClick={async () => {
-                  await avancarPara(x.id, "aguardando_pagamento", "Pedido reaberto");
-                  showToast(`${x.numero} reaberto`);
+                  if (await avancarPara(x.id, "aguardando_pagamento", "Pedido reaberto")) showToast(`${x.numero} reaberto`);
                 }}
                 className="cursor-pointer border-0 bg-transparent p-0 font-sans text-[13px] font-medium text-primary"
               >
@@ -701,7 +703,7 @@ function PedidoDrawerBody({
               <motion.div key={`${it.produtoId}-${it.variacao}`} variants={staggerItem} className="flex items-center gap-3">
                 <div className="min-w-0 flex-1">
                   <div className="text-sm font-medium">{it.nome}</div>
-                  <div className="mt-0.5 text-[13px] text-ink-soft">{it.variacao}</div>
+                  <div className="mt-0.5 text-[13px] text-ink-soft">{rotuloChave(it.variacao)}</div>
                 </div>
                 {editavel ? (
                   <div className="flex items-center gap-2">
@@ -799,7 +801,7 @@ function PedidoDrawerBody({
                       <div className="mt-1.5 flex flex-col gap-0.5 text-[12px] text-ink-soft">
                         {h.itensAnteriores.map((it) => (
                           <div key={`${it.produtoId}-${it.variacao}`} className="font-mono">
-                            {it.nome} ({it.variacao}): {it.qtd}× era {formatBRL(it.preco)}
+                            {it.nome} ({rotuloChave(it.variacao)}): {it.qtd}× era {formatBRL(it.preco)}
                           </div>
                         ))}
                       </div>
